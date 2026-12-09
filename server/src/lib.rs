@@ -71,7 +71,7 @@ impl Config {
             data_dir: env("DATA_DIR", "/data").into(),
             dist_dir: env("DIST_DIR", "dist").into(),
             admin_token: std::env::var("ADMIN_TOKEN").ok().filter(|t| t.len() >= 16),
-            releases_url: env("RELEASES_URL", "https://api.github.com/repos/falahjoon-prog/ai-town-planner/releases?per_page=100"),
+            releases_url: env("RELEASES_URL", "https://api.github.com/repos/tradeaiapps-collab/ai-town-planner/releases?per_page=100"),
             anthropic_url: env("ANTHROPIC_URL", "https://api.anthropic.com/v1/messages"),
             openai_url: env("OPENAI_URL", "https://api.openai.com/v1/chat/completions"),
             google_url: env("GOOGLE_PLACES_URL", "https://places.googleapis.com/v1"),

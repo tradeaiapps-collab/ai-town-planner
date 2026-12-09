@@ -110,7 +110,7 @@ pub fn parcel_at(c: &Connection, lng: f64, lat: f64) -> Result<Option<ParcelHit>
         .map_err(e)?;
     let rows = st
         .query_map(rusqlite::params![lng, lat], |r| {
-            Ok((ParcelHit { pid: r.get(0)?, address: r.get(1)?, lotplan: r.get(2)?, suburb: r.get(3)?, council: r.get(5)? }, r.get::<_, String>(4)?))
+            Ok((ParcelHit { pid: r.get(0)?, address: r.get(1)?, lotplan: r.get(2)?, suburb: r.get(3)?, council: r.get(5)? }, crate::data::geom_get(r, 4)?))
         })
         .map_err(e)?;
     let pt = geo::Point::new(lng, lat);
@@ -255,7 +255,7 @@ pub fn parcel(c: &Connection, pid: i64) -> Result<Parcel, String> {
         [pid],
         |r| {
             let props: String = r.get(5)?;
-            let geom: String = r.get(6)?;
+            let geom: String = geom_get(r, 6)?;
             Ok(Parcel {
                 pid: r.get(0)?,
                 lotplan: r.get(1)?,
@@ -380,7 +380,7 @@ pub fn overlays(c: &Connection, p: &Parcel) -> Result<Vec<OverlayHit>, String> {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
-                    r.get::<_, String>(4)?,
+                    geom_get(r, 4)?,
                     r.get::<_, Option<String>>(5)?,
                 ))
             },
@@ -450,7 +450,7 @@ pub fn flood_map(c: &Connection, p: &Parcel, radius_m: f64) -> Result<Vec<Overla
         .map_err(e)?;
     let rows = st
         .query_map(rusqlite::params![x0, x1, y0, y1], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, Option<String>>(5)?))
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, geom_get(r, 4)?, r.get::<_, Option<String>>(5)?))
         })
         .map_err(e)?;
     let mut out = Vec::new();
@@ -493,4 +493,119 @@ pub fn suburb_stats(c: &Connection, suburb: &str) -> Result<Value, String> {
         "pct_600": share(600.0), "pct_800": share(800.0), "pct_900": share(900.0), "pct_1000": share(1000.0),
         "count_900": v.iter().filter(|x| **x >= 900.0).count()
     }))
+}
+
+// ---- Compact geometry: packs store geometry as a BLOB (type byte, then zigzag delta varints of
+// micro-degrees); older packs store GeoJSON text. Both read back as GeoJSON text here.
+
+fn varint(b: &[u8], i: &mut usize) -> Option<u64> {
+    let (mut v, mut s) = (0u64, 0u32);
+    loop {
+        let x = *b.get(*i)?;
+        *i += 1;
+        v |= u64::from(x & 0x7f) << s;
+        if x & 0x80 == 0 {
+            return Some(v);
+        }
+        s += 7;
+        if s > 63 {
+            return None;
+        }
+    }
+}
+
+fn ring(b: &[u8], i: &mut usize, st: &mut (i64, i64), out: &mut String) -> Option<()> {
+    use std::fmt::Write;
+    let n = varint(b, i)?;
+    out.push('[');
+    for k in 0..n {
+        let (dx, dy) = (varint(b, i)?, varint(b, i)?);
+        st.0 += (dx >> 1) as i64 ^ -((dx & 1) as i64);
+        st.1 += (dy >> 1) as i64 ^ -((dy & 1) as i64);
+        if k > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, "[{},{}]", micro(st.0), micro(st.1));
+    }
+    out.push(']');
+    Some(())
+}
+
+fn micro(v: i64) -> String {
+    let (s, a) = (if v < 0 { "-" } else { "" }, v.unsigned_abs());
+    let f = format!("{:06}", a % 1_000_000);
+    let f = f.trim_end_matches('0');
+    if f.is_empty() { format!("{s}{}", a / 1_000_000) } else { format!("{s}{}.{f}", a / 1_000_000) }
+}
+
+/// Decode a compact geometry BLOB to GeoJSON text.
+pub fn geom_decode(b: &[u8]) -> Option<String> {
+    let t = *b.first()?;
+    let (mut i, mut st, mut o) = (1usize, (0i64, 0i64), String::new());
+    let name = ["", "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"].get(t as usize).filter(|n| !n.is_empty())?;
+    o.push_str(&format!("{{\"type\":\"{name}\",\"coordinates\":"));
+    match t {
+        1 => {
+            let mut r = String::new();
+            ring(b, &mut i, &mut st, &mut r)?;
+            o.push_str(&r[1..r.len() - 1]);
+        }
+        2 | 3 => ring(b, &mut i, &mut st, &mut o)?,
+        4 | 5 => {
+            o.push('[');
+            for k in 0..varint(b, &mut i)? {
+                if k > 0 {
+                    o.push(',');
+                }
+                ring(b, &mut i, &mut st, &mut o)?;
+            }
+            o.push(']');
+        }
+        _ => {
+            o.push('[');
+            for k in 0..varint(b, &mut i)? {
+                if k > 0 {
+                    o.push(',');
+                }
+                o.push('[');
+                for j in 0..varint(b, &mut i)? {
+                    if j > 0 {
+                        o.push(',');
+                    }
+                    ring(b, &mut i, &mut st, &mut o)?;
+                }
+                o.push(']');
+            }
+            o.push(']');
+        }
+    }
+    o.push('}');
+    Some(o)
+}
+
+/// Read a geometry column (BLOB or GeoJSON text) as GeoJSON text.
+pub fn geom_get(r: &rusqlite::Row, i: usize) -> rusqlite::Result<String> {
+    use rusqlite::types::ValueRef;
+    match r.get_ref(i)? {
+        ValueRef::Blob(b) => geom_decode(b).ok_or(rusqlite::Error::InvalidQuery),
+        ValueRef::Text(t) => Ok(String::from_utf8_lossy(t).into_owned()),
+        _ => Ok(String::new()),
+    }
+}
+
+#[cfg(test)]
+mod geom_tests {
+    use super::*;
+    #[test]
+    fn decodes_polygon_blob() {
+        // Polygon, 1 ring, 3 points: (153.156017,-27.378146) then deltas (+1,+0) and (0,-90)
+        let z = |n: i64| ((n << 1) ^ (n >> 63)) as u64;
+        let mut b = vec![5u8, 1, 3];
+        for v in [153_156_017i64, -27_378_146, 1, 0, 0, -90] {
+            let mut x = z(v);
+            while x > 0x7f { b.push((x & 0x7f) as u8 | 0x80); x >>= 7; }
+            b.push(x as u8);
+        }
+        assert_eq!(geom_decode(&b).unwrap(), "{\"type\":\"Polygon\",\"coordinates\":[[[153.156017,-27.378146],[153.156018,-27.378146],[153.156018,-27.378236]]]}");
+    }
 }

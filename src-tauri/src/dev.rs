@@ -232,7 +232,7 @@ fn neighbour_segments(c: &Connection, p: &Parcel, pm: &MultiPolygon<f64>, pr: &P
             let field = |k: &str| props[k].as_str().unwrap_or("").to_uppercase();
             let kind = format!("{} {}", field("PARCEL_TYP_DESC"), field("TENURE_DESC"));
             let non_lot = lp.trim().is_empty() || ["ROAD", "EASEMENT", "RESERVE", "WATER", "RAIL"].iter().any(|k| kind.contains(k));
-            Ok(if non_lot { None } else { Some(r.get::<_, String>(1)?) })
+            Ok(if non_lot { None } else { Some(crate::data::geom_get(r, 1)?) })
         })
         .ok()?;
     let self_c = geo::Centroid::centroid(pm).map(|c| pr.xy(c.0));
@@ -586,7 +586,7 @@ pub fn infra(c: &Connection, pg: &geo::Geometry<f64>, pr: &Proj, search_m: f64, 
         .map_err(e)?;
     let rows = st
         .query_map(rusqlite::params![rect.min().x - px, rect.max().x + px, rect.min().y - py, rect.max().y + py], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, crate::data::geom_get(r, 2)?))
         })
         .map_err(e)?;
     let mut best: Vec<Nearest> = Vec::new();

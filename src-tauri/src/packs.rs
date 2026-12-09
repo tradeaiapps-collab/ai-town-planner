@@ -2,7 +2,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-pub const REPO_DOWNLOAD: &str = "https://github.com/falahjoon-prog/ai-town-planner/releases/download/";
+pub const REPO_DOWNLOAD: &str = "https://github.com/tradeaiapps-collab/ai-town-planner/releases/download/";
 const ASSET: &str = "datapack.sqlite.gz";
 const SEVEN: [&str; 7] = ["Brisbane", "Ipswich", "Logan", "Redland", "Moreton Bay", "Gold Coast", "Mackay"];
 

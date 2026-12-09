@@ -137,14 +137,26 @@ async fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, St
     })
 }
 
+/// Unpack a .gz or .zst data pack file into `out`.
+fn unpack(src: fs::File, name: &str, out: &mut fs::File) -> Result<(), String> {
+    if name.ends_with(".zst") {
+        let mut d = zstd::stream::read::Decoder::new(src).map_err(e)?;
+        d.window_log_max(27).map_err(e)?;
+        std::io::copy(&mut d, out).map_err(e)?;
+    } else {
+        std::io::copy(&mut flate2::read::GzDecoder::new(BufReader::new(src)), out).map_err(e)?;
+    }
+    Ok(())
+}
+
 async fn install_pack(app: &AppHandle, db: Arc<Mutex<Option<rusqlite::Connection>>>, path: String) -> Result<BTreeMap<String, String>, String> {
     let dest = datapack_path(app)?;
     let tmp = dest.with_extension("importing");
     tauri::async_runtime::spawn_blocking(move || -> Result<BTreeMap<String, String>, String> {
         let src = fs::File::open(&path).map_err(e)?;
         let mut out = fs::File::create(&tmp).map_err(e)?;
-        if path.ends_with(".gz") {
-            std::io::copy(&mut flate2::read::GzDecoder::new(BufReader::new(src)), &mut out).map_err(e)?;
+        if path.ends_with(".gz") || path.ends_with(".zst") {
+            unpack(src, &path, &mut out)?;
         } else {
             std::io::copy(&mut BufReader::new(src), &mut out).map_err(e)?;
         }
@@ -167,7 +179,7 @@ async fn import_datapack(app: AppHandle, state: State<'_, AppState>, path: Strin
     install_pack(&app, state.db.clone(), path).await
 }
 
-const RELEASES: &str = "https://api.github.com/repos/falahjoon-prog/ai-town-planner/releases?per_page=50";
+const RELEASES: &str = "https://api.github.com/repos/tradeaiapps-collab/ai-town-planner/releases?per_page=50";
 
 async fn fetch_releases(timeout: Option<std::time::Duration>) -> Result<(reqwest::Client, serde_json::Value), String> {
     let mut cb = reqwest::Client::builder().user_agent("ai-town-planner");
@@ -253,14 +265,14 @@ async fn list_modules() -> Result<serde_json::Value, String> {
 async fn add_module(app: AppHandle, state: State<'_, AppState>, on_progress: Channel<Progress>, tag: String, id: String) -> Result<BTreeMap<String, String>, String> {
     if !modules::valid_tag(&tag) || !modules::valid_id(&id) { return Err("Invalid pack name".into()); }
     let client = reqwest::Client::builder().user_agent("ai-town-planner").build().map_err(e)?;
-    let part = datapack_path(&app)?.with_extension("module.gz");
-    download_file(&client, &format!("{}{tag}/{id}.sqlite.gz", packs::REPO_DOWNLOAD), &part, &on_progress).await?;
+    let part = datapack_path(&app)?.with_extension("module.zst");
+    download_file(&client, &format!("{}{tag}/{id}.sqlite.zst", packs::REPO_DOWNLOAD), &part, &on_progress).await?;
     let (dest, db) = (datapack_path(&app)?, state.db.clone());
     let tmp = dest.with_extension("module");
     let src = part.clone();
     let r = tauri::async_runtime::spawn_blocking(move || -> Result<BTreeMap<String, String>, String> {
         let mut out = fs::File::create(&tmp).map_err(e)?;
-        std::io::copy(&mut flate2::read::GzDecoder::new(BufReader::new(fs::File::open(&src).map_err(e)?)), &mut out).map_err(e)?;
+        unpack(fs::File::open(&src).map_err(e)?, &src.to_string_lossy(), &mut out)?;
         out.flush().map_err(e)?;
         drop(out);
         let mm = data::manifest(&data::open(&tmp)?)?;
