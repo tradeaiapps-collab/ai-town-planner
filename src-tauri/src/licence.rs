@@ -216,12 +216,9 @@ fn offline_state() -> LicenceState {
 /// Signed in? Trial or seat? Called on start, after sign-in and every few minutes (keeps the seat).
 pub async fn state(dir: &Path) -> LicenceState {
     if base().is_none() {
-        LICENSED.store(false, Ordering::SeqCst);
-        return LicenceState {
-            state: "not_configured".into(),
-            message: "Sign-in is not set up in this copy yet. Please download the latest Gudatown from trade-ai.com.au.".into(),
-            ..Default::default()
-        };
+        // No sign-in service in this build: the app is open to everyone.
+        LICENSED.store(true, Ordering::SeqCst);
+        return LicenceState { ok: true, state: "open".into(), ..Default::default() };
     }
     let token = match access().await {
         Ok(t) => t,

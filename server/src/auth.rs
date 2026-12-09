@@ -113,7 +113,8 @@ async fn ask_supabase(st: &AppState, token: &str, dev: &str) -> Verdict {
 async fn verdict(st: &AppState, h: &HeaderMap) -> Verdict {
     let c = &st.cfg;
     if c.supabase_url.is_empty() || c.supabase_anon_key.is_empty() {
-        return Verdict::Unavailable("Sign-in is not set up on this server yet (SUPABASE_URL and SUPABASE_ANON_KEY).".into());
+        // No sign-in service configured: the server is open to everyone.
+        return Verdict::Allowed(json!({ "ok": true, "state": "open", "plan": "", "message": "" }));
     }
     let Some(token) = bearer(h) else { return Verdict::SignIn("Please sign in with your Trade AI account.".into()) };
     if let Some(secret) = &c.supabase_jwt_secret {

@@ -476,11 +476,10 @@ async fn licence_gate() {
 }
 
 #[tokio::test]
-async fn sign_in_not_set_up_is_503() {
+async fn no_sign_in_service_means_open() {
     let t = setup_full("nosignin", true, "http://127.0.0.1:9", 1000, "http://127.0.0.1:9/none", false);
     let (s, v) = gate(&t, "search", Some(TOKEN)).await;
-    assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(v["error"].as_str().unwrap().contains("not set up"), "{v}");
+    assert!(s != StatusCode::UNAUTHORIZED && s != StatusCode::PAYMENT_REQUIRED && v["error"].as_str().map_or(true, |e| !e.contains("not set up")), "{s} {v}");
     let (s, v) = gate(&t, "auth_config", None).await;
     assert_eq!((s, v["configured"].clone()), (StatusCode::OK, json!(false)));
 }

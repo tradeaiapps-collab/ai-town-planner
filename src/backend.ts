@@ -101,7 +101,7 @@ async function token(): Promise<string | null> {
 async function webLicence(): Promise<Licence> {
   let c: AuthConfig;
   try { c = await config(); } catch { return { ...signedOut("Could not reach the server. Check your internet connection."), state: "offline", configured: true }; }
-  if (!c.configured) return { ...signedOut("Sign-in is not set up on this server yet."), configured: false, state: "not_configured" };
+  if (!c.configured) return { ...signedOut(), configured: false, ok: true, state: "open" };
   const t = await token();
   if (!t) return signedOut();
   let r: Response;
