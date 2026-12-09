@@ -47,7 +47,7 @@ pub fn require() -> Result<(), String> {
     if LICENSED.load(Ordering::SeqCst) {
         Ok(())
     } else {
-        Err("Sign in with your Trade AI account to use AI Town Planner.".into())
+        Err("Sign in with your Trade AI account to use Gudatown.".into())
     }
 }
 
@@ -219,7 +219,7 @@ pub async fn state(dir: &Path) -> LicenceState {
         LICENSED.store(false, Ordering::SeqCst);
         return LicenceState {
             state: "not_configured".into(),
-            message: "Sign-in is not set up in this copy yet. Please download the latest AI Town Planner from trade-ai.com.au.".into(),
+            message: "Sign-in is not set up in this copy yet. Please download the latest Gudatown from trade-ai.com.au.".into(),
             ..Default::default()
         };
     }

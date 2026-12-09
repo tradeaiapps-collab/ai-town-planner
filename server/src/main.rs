@@ -9,7 +9,7 @@ async fn main() {
     tokio::spawn(atp_server::pack::ensure(st.clone()));
     let app = atp_server::app(st);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
-    eprintln!("AI Town Planner web server on :{port}");
+    eprintln!("Gudatown web server on :{port}");
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

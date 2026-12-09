@@ -876,5 +876,5 @@ pub fn run() {
             auth_sign_out
         ])
         .run(tauri::generate_context!())
-        .expect("error while running AI Town Planner");
+        .expect("error while running Gudatown");
 }

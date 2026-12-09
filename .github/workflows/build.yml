@@ -72,7 +72,7 @@ jobs:
         run: |
           V=$(node -p "require('./src-tauri/tauri.conf.json').version")
           TAG="app-v$V"
-          gh release create "$TAG" --title "AI Town Planner v$V" --prerelease \
+          gh release create "$TAG" --title "Gudatown v$V" --prerelease \
             --notes "Desktop installers. Windows: .msi or -setup.exe. Mac: .dmg. Linux: .AppImage or .deb. Then in Settings import the latest data pack and download an AI model." 2>/dev/null || true
           shopt -s nullglob
           B=src-tauri/target/release/bundle

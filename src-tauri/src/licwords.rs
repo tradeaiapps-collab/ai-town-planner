@@ -16,11 +16,11 @@ pub fn message(lic: &Value) -> String {
         },
         "licensed" => format!("{} licence active", title(lic["plan"].as_str().unwrap_or("Paid"))),
         "no_seat" => format!(
-            "All {} seat{} of your AI Town Planner licence are in use. Try again when someone signs out, or add seats at trade-ai.com.au.",
+            "All {} seat{} of your Gudatown licence are in use. Try again when someone signs out, or add seats at trade-ai.com.au.",
             lic["seats"], if lic["seats"] == 1 { "" } else { "s" }
         ),
         "disabled" => "This account has been disabled. Contact Trade AI at trade-ai.com.au.".into(),
-        _ => "Your free trial of AI Town Planner has ended. Licence needed — buy at trade-ai.com.au.".into(),
+        _ => "Your free trial of Gudatown has ended. Licence needed — buy at trade-ai.com.au.".into(),
     }
 }
 

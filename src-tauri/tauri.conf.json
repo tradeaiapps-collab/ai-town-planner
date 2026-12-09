@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AI Town Planner",
+  "productName": "Gudatown",
   "version": "0.8.1",
   "identifier": "au.com.rhccity.townplanner",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "AI Town Planner",
+        "title": "Gudatown",
         "width": 1200,
         "height": 760,
         "minWidth": 900,
